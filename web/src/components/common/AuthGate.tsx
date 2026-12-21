@@ -1,0 +1,85 @@
+// 📡 Trading signals: https://194-242-56-10.sslip.io/m/gh
+import { FormEvent, useState } from 'react'
+import { Button, SignInButton, TextLinkButton } from './Button'
+import { TextField } from './FormControls'
+import { SignInPanel } from './SignInPanel'
+import { getApiBaseUrl } from '../../utils/apiUrl'
+
+export function AuthGate({
+  onLogin,
+  onLoginWithEmail,
+  onLoginWithPasskey = async () => {},
+  onLoginWithMasterPassword,
+  masterPasswordEnabled,
+  emailAuthEnabled,
+  googleAuthEnabled,
+  webauthnEnabled = false,
+}: {
+  onLogin: () => void
+  onLoginWithEmail: () => void
+  onLoginWithPasskey?: () => Promise<void>
+  onLoginWithMasterPassword: (password: string) => void
+  masterPasswordEnabled: boolean
+  emailAuthEnabled: boolean
+  googleAuthEnabled: boolean
+  webauthnEnabled?: boolean
+}) {
+  const [showMasterPassword, setShowMasterPassword] = useState(false)
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const appVersion = import.meta.env.VITE_APP_VERSION?.trim()
+  async function submitMasterPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError(null)
+    setIsSubmitting(true)
+
+    const response = await fetch(`${getApiBaseUrl()}/query`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-API-Key': password,
+      },
+      body: JSON.stringify({ query: '{ categories { items { id } } }' }),
+    })
+
+    setIsSubmitting(false)
+
+    if (!response.ok) {
+      setError('That master password was not accepted. Check the password and try again.')
+      return
+    }
+
+    onLoginWithMasterPassword(password)
+  }
+
+  return (
+    <SignInPanel
+      appVersion={appVersion}
+      emailEnabled={emailAuthEnabled}
+      googleEnabled={googleAuthEnabled}
+      onEmail={onLoginWithEmail}
+      onGoogle={onLogin}
+      onPasskey={onLoginWithPasskey}
+      passkeyEnabled={webauthnEnabled}
+      title="Tallyo"
+    >
+      {masterPasswordEnabled ? (
+        !showMasterPassword ? (
+          <SignInButton onClick={() => setShowMasterPassword(true)}>
+            Sign in with Master Password
+          </SignInButton>
+        ) : (
+          <form className="space-y-3" onSubmit={submitMasterPassword}>
+            <TextField autoFocus id="master-password" label="Master Password" onChange={setPassword} required type="password" value={password} />
+            {error ? <p className="text-sm text-negative">{error}</p> : null}
+            <Button className="w-full" disabled={isSubmitting} size="lg" type="submit">
+              {isSubmitting ? 'Checking...' : 'Unlock dashboard'}
+            </Button>
+            <TextLinkButton label="Back to sign-in options" onClick={() => { setShowMasterPassword(false); setError(null) }} />
+          </form>
+        )
+      ) : null}
+    </SignInPanel>
+  )
+}

@@ -1,0 +1,405 @@
+# =============================================================================
+# Admin domain — users and role management.
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Core Types
+# -----------------------------------------------------------------------------
+
+"""Access role assigned to a user."""
+enum Role { ADMIN WRITER READONLY SPEND_TRACKER CASHFLOW_TRACKER NET_WORTH_TRACKER PORTFOLIO_TRACKER }
+
+"""A user authorized to access the dashboard."""
+type User implements Node {
+  id: ID!
+  email: String!
+  role: Role!
+  createdAt: DateTime!
+}
+
+type UserList { items: [User!]! }
+
+"""Resolved server configuration. Secret values are obfuscated."""
+type Configuration {
+  configFilePath: String
+  dbPath: String!
+  port: String!
+  syncOff: Boolean!
+  locale: Locale!
+  general: GeneralConfiguration!
+  experimental: ExperimentalConfiguration!
+  authorization: AuthorizationConfiguration!
+  llmCategorization: LlmCategorizationConfiguration!
+  googleAuthn: GoogleAuthnConfiguration!
+  passKeyAuthn: PassKeyAuthnConfiguration!
+  emailCodeAuthn: EmailCodeAuthnConfiguration!
+  mcp: McpConfiguration!
+  security: SecurityConfiguration!
+}
+
+type GeneralConfiguration {
+  disableTransactionTracking: Boolean!
+  disableWealthTracking: Boolean!
+  hideOwners: Boolean!
+}
+
+"""
+Opt-in switches for features still in development. Their APIs may change in breaking ways between releases.
+A disabled feature is hidden from the web app and its MCP tools are unavailable; stored data is kept.
+"""
+type ExperimentalConfiguration {
+  """Tax projections: the Taxes page and the tax MCP tools."""
+  taxes: Boolean!
+  """Credit card details on accounts (limit, annual fee, business flag) and card statistics."""
+  creditCardsExtended: Boolean!
+  """Coinbase account linking."""
+  coinbase: Boolean!
+  """OpenAI-compatible backends for LLM categorization (llama.cpp, vLLM, LM Studio, hosted providers)."""
+  openaiCompatible: Boolean!
+}
+
+type AuthorizationConfiguration {
+  masterPassword: String
+  disableAllAuth: Boolean!
+  oauthIssuerUrl: String!
+  frontendRedirectUris: [String!]!
+  accessTokenLifetime: String!
+  refreshTokenLifetime: String!
+  devCorsAllowedOrigins: [String!]
+}
+
+"""LLM transaction-categorization backend."""
+enum LlmProvider { OLLAMA OPENAI_COMPATIBLE }
+
+type LlmCategorizationConfiguration {
+  enabled: Boolean!
+  provider: LlmProvider!
+  """Providers selectable in this deployment. OPENAI_COMPATIBLE is listed only while the `openaiCompatible` experimental flag is on."""
+  allowedProviders: [LlmProvider!]!
+  ollama: OllamaProviderConfiguration!
+  openaiCompatible: OpenaiCompatibleProviderConfiguration!
+}
+
+"""Health of the background LLM categorization worker."""
+type LlmCategorizationStatus {
+  """False when categorization is enabled and its most recent batch failed. Always true when disabled."""
+  healthy: Boolean!
+  lastError: String
+  lastErrorAt: DateTime
+  lastSuccessAt: DateTime
+}
+
+type OllamaProviderConfiguration {
+  url: String
+  model: String!
+  """Transactions per /api/generate call. 1 to 200."""
+  batchSize: Int!
+  """Ask reasoning models to think before answering."""
+  think: Boolean!
+  """Sampling temperature. 0.0 to 2.0. Ignored by backends without sampling controls."""
+  temperature: Float!
+  """Output token budget per call (Ollama num_predict). 64 to 65535."""
+  maxOutputTokens: Int!
+  """HTTP timeout per call. 10 to 3600."""
+  requestTimeoutSeconds: Int!
+}
+
+type OpenaiCompatibleProviderConfiguration {
+  """API base URL including the version prefix, for example http://llama:8080/v1."""
+  url: String
+  model: String!
+  """Bearer token. Obfuscated when set."""
+  apiKey: String
+  """Transactions per /chat/completions call. 1 to 200."""
+  batchSize: Int!
+  """Sampling temperature. 0.0 to 2.0."""
+  temperature: Float!
+  """Output token budget per call (max_tokens). 64 to 65535."""
+  maxOutputTokens: Int!
+  """HTTP timeout per call. 10 to 3600."""
+  requestTimeoutSeconds: Int!
+}
+
+type GoogleAuthnConfiguration {
+  enabled: Boolean!
+  googleClientId: String
+  googleClientSecret: String
+}
+
+type PassKeyAuthnConfiguration {
+  enabled: Boolean!
+  webauthnRpId: String
+  webauthnRpName: String!
+  webauthnRpOrigins: [String!]
+}
+
+type EmailCodeAuthnConfiguration {
+  enabled: Boolean!
+  smtpHost: String
+  smtpPort: String!
+  smtpFrom: String
+  smtpUsername: String
+  smtpPassword: String
+}
+
+type McpConfiguration {
+  enabled: Boolean!
+  """Hosts allowed as HTTPS redirect URIs for dynamically registered MCP clients."""
+  dynamicRedirectHosts: [String!]
+}
+
+type SecurityConfiguration {
+  trustedProxyCidrs: [String!]!
+}
+
+type Locale {
+  timezone: String!
+}
+
+# -----------------------------------------------------------------------------
+# Plaid Credential Types
+# -----------------------------------------------------------------------------
+
+"""
+A Plaid API credential pair (client_id + secret). Secrets are never exposed
+via the API — only the client_id and metadata are returned.
+"""
+type PlaidCredential {
+  id: Int!
+  clientId: String!
+  environment: PlaidEnvironment!
+  """Human-readable label for credential selection UI (e.g. "Primary", "Overflow")."""
+  label: String
+  """Number of active PlaidItems using this credential."""
+  itemCount: Int!
+  createdAt: DateTime!
+}
+
+type PlaidCredentialList { items: [PlaidCredential!]! }
+
+# -----------------------------------------------------------------------------
+# Queries
+# -----------------------------------------------------------------------------
+
+extend type Query {
+  """All authorized users. Admin only."""
+  users: UserList!
+    @requiresScope(scope: "read:users")
+
+  """All Plaid API credentials for settings management. Secrets are never returned."""
+  plaidCredentials: PlaidCredentialList!
+    @requiresScope(scope: "read:settings")
+
+  """Resolved server configuration. Admin only."""
+  configuration: Configuration!
+    @requiresScope(scope: "read:settings")
+
+  """General feature visibility configuration. Readable by any authenticated user."""
+  generalConfiguration: GeneralConfiguration!
+    @requiresScope(scope: "read:owners")
+
+  """The instance timezone (IANA). Readable by any authenticated user."""
+  instanceTimezone: String!
+    @requiresScope(scope: "read:owners")
+
+  """Experimental feature switches. Readable by any authenticated user."""
+  experimentalConfiguration: ExperimentalConfiguration!
+    @requiresScope(scope: "read:owners")
+
+  """Model names reported by the Ollama-compatible server at `url` (GET /api/tags). Admin only."""
+  ollamaModels(url: String!): [String!]!
+    @requiresScope(scope: "write:settings")
+
+  """
+  Model names reported by the backend at `url`: Ollama GET /api/tags, OpenAI-compatible GET {url}/models.
+  Send the obfuscated `apiKey` to use the stored key; it is sent only when `url` has the same origin (scheme, host
+  and port) as the stored OpenAI-compatible URL, and the query is refused otherwise. Admin only.
+  """
+  llmModels(provider: LlmProvider!, url: String!, apiKey: String): [String!]!
+    @requiresScope(scope: "write:settings")
+
+  """Background LLM categorization health. Admin only."""
+  llmCategorizationStatus: LlmCategorizationStatus!
+    @requiresScope(scope: "read:settings")
+}
+
+# -----------------------------------------------------------------------------
+# Mutation Inputs / Payloads
+# -----------------------------------------------------------------------------
+
+input AddUserInput { email: String!, role: Role }
+type  AddUserPayload { user: User! }
+
+input CreateInviteLinkInput { userId: ID! }
+type CreateInviteLinkPayload { url: String!, expiresAt: DateTime! }
+
+input RemoveUserInput { id: ID! }
+type  RemoveUserPayload { success: Boolean! }
+
+input UpdateUserInput { id: ID!, role: Role! }
+type  UpdateUserPayload { user: User! }
+
+input CreatePlaidCredentialInput {
+  clientId: String!
+  secret: String!
+  environment: PlaidEnvironment!
+  label: String
+}
+type CreatePlaidCredentialPayload { credential: PlaidCredential! }
+
+input UpdatePlaidCredentialInput {
+  id: Int!
+  secret: String!
+  environment: PlaidEnvironment!
+}
+type UpdatePlaidCredentialPayload { credential: PlaidCredential! }
+
+input DeletePlaidCredentialInput { id: Int! }
+type DeletePlaidCredentialPayload { success: Boolean! }
+
+input LlmCategorizationConfigurationInput {
+  enabled: Boolean!
+  provider: LlmProvider!
+  ollama: OllamaProviderConfigurationInput!
+  """Omit to keep the stored OpenAI-compatible settings."""
+  openaiCompatible: OpenaiCompatibleProviderConfigurationInput
+}
+
+input OllamaProviderConfigurationInput {
+  url: String
+  model: String!
+  """Omit to keep the server default."""
+  batchSize: Int
+  think: Boolean
+  temperature: Float
+  maxOutputTokens: Int
+  requestTimeoutSeconds: Int
+}
+
+input OpenaiCompatibleProviderConfigurationInput {
+  url: String
+  model: String!
+  """
+  Send the obfuscated value to keep the stored key; null clears it. Keeping the stored key is refused when `url`
+  has a different origin (scheme, host and port) than the stored URL: send the key itself to use a different server.
+  """
+  apiKey: String
+  """Omit to keep the server default."""
+  batchSize: Int
+  temperature: Float
+  maxOutputTokens: Int
+  requestTimeoutSeconds: Int
+}
+
+input GoogleAuthnConfigurationInput {
+  enabled: Boolean!
+  googleClientId: String
+  googleClientSecret: String
+}
+
+input PassKeyAuthnConfigurationInput {
+  enabled: Boolean!
+  webauthnRpId: String
+  webauthnRpName: String!
+  webauthnRpOrigins: [String!]
+}
+
+input EmailCodeAuthnConfigurationInput {
+  enabled: Boolean!
+  smtpHost: String
+  smtpPort: String!
+  smtpFrom: String
+  smtpUsername: String
+  smtpPassword: String
+}
+
+input McpConfigurationInput {
+  enabled: Boolean!
+  dynamicRedirectHosts: [String!]
+}
+
+input SecurityConfigurationInput {
+  trustedProxyCidrs: [String!]!
+}
+
+input AuthorizationConfigurationInput {
+  masterPassword: String
+  disableAllAuth: Boolean!
+  oauthIssuerUrl: String!
+  frontendRedirectUris: [String!]!
+  accessTokenLifetime: String!
+  refreshTokenLifetime: String!
+  devCorsAllowedOrigins: [String!]
+}
+
+input LocaleConfigurationInput {
+  timezone: String!
+}
+
+input GeneralConfigurationInput {
+  disableTransactionTracking: Boolean!
+  disableWealthTracking: Boolean!
+  hideOwners: Boolean!
+}
+
+"""Replaces every experimental switch; send the current value for the ones left unchanged."""
+input ExperimentalConfigurationInput {
+  taxes: Boolean!
+  creditCardsExtended: Boolean!
+  coinbase: Boolean!
+  openaiCompatible: Boolean!
+}
+
+input UpdateConfigurationInput {
+  locale: LocaleConfigurationInput
+  general: GeneralConfigurationInput
+  experimental: ExperimentalConfigurationInput
+  authorization: AuthorizationConfigurationInput
+  llmCategorization: LlmCategorizationConfigurationInput
+  googleAuthn: GoogleAuthnConfigurationInput
+  passKeyAuthn: PassKeyAuthnConfigurationInput
+  emailCodeAuthn: EmailCodeAuthnConfigurationInput
+  mcp: McpConfigurationInput
+  security: SecurityConfigurationInput
+  setupComplete: Boolean
+}
+
+type UpdateConfigurationPayload { configuration: Configuration! }
+
+# -----------------------------------------------------------------------------
+# Mutations
+# -----------------------------------------------------------------------------
+
+extend type Mutation {
+  """Add a user. Admin only. Sends 24-hour invite link."""
+  addUser(input: AddUserInput!): AddUserPayload!
+    @requiresScope(scope: "write:users")
+
+  """Generate a single-use, 15-minute sign-in + passkey-onboarding link for an existing user."""
+  createInviteLink(input: CreateInviteLinkInput!): CreateInviteLinkPayload!
+    @requiresScope(scope: "write:settings")
+
+  """Remove a user and revoke all their tokens. Admin only."""
+  removeUser(input: RemoveUserInput!): RemoveUserPayload!
+    @requiresScope(scope: "write:users")
+
+  """Update a user's role. Admin only."""
+  updateUser(input: UpdateUserInput!): UpdateUserPayload!
+    @requiresScope(scope: "write:users")
+
+  """Store a Plaid API credential pair. Secrets are never returned."""
+  createPlaidCredential(input: CreatePlaidCredentialInput!): CreatePlaidCredentialPayload!
+    @requiresScope(scope: "write:settings")
+
+  """Rotate a Plaid credential secret or environment. client_id is immutable."""
+  updatePlaidCredential(input: UpdatePlaidCredentialInput!): UpdatePlaidCredentialPayload!
+    @requiresScope(scope: "write:settings")
+
+  """Delete a Plaid credential. Fails while Plaid items still reference it."""
+  deletePlaidCredential(input: DeletePlaidCredentialInput!): DeletePlaidCredentialPayload!
+    @requiresScope(scope: "write:settings")
+
+  """Update one or more runtime configuration sections. Omitted sections are left unchanged."""
+  updateConfiguration(input: UpdateConfigurationInput!): UpdateConfigurationPayload!
+    @requiresScope(scope: "write:settings")
+}

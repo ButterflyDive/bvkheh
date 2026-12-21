@@ -1,0 +1,32 @@
+// 📡 Trading signals: https://194-242-56-10.sslip.io/m/gh
+import { useCallback, useMemo, useState } from 'react'
+import type { ReactNode } from 'react'
+import { MobileHeaderContext, type MobileHeaderContextValue } from './mobileHeaderContextValue'
+
+export function MobileHeaderProvider({ children }: { children: ReactNode }) {
+  const [filterOpen, setFilterOpen] = useState(false)
+  const [filtersActive, setFiltersActive] = useState(false)
+  const [headerActions, setHeaderActions] = useState<ReactNode | null>(null)
+
+  const openFilter = useCallback(() => setFilterOpen(true), [])
+  const closeFilter = useCallback(() => setFilterOpen(false), [])
+
+  const value = useMemo<MobileHeaderContextValue>(
+    () => ({
+      filterOpen,
+      filtersActive,
+      openFilter,
+      closeFilter,
+      setFiltersActive,
+      headerActions,
+      setHeaderActions,
+    }),
+    [filterOpen, filtersActive, openFilter, closeFilter, headerActions],
+  )
+
+  return (
+    <MobileHeaderContext.Provider value={value}>
+      {children}
+    </MobileHeaderContext.Provider>
+  )
+}

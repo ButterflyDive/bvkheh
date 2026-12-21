@@ -1,0 +1,294 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---------------------------------------------------------------------------
+ * Color theme CSS variables — one class on <html> drives the entire palette.
+ * Teal is the default (applied when no color-* class is present).
+ * Switching themes only adds/removes a single class; all Tailwind brand-*
+ * utilities resolve through these variables automatically. */
+
+:root,
+html.color-teal {
+  /* Teal (default) */
+  --brand-50-lt:  240 253 250;
+  --brand-100-lt: 204 251 241;
+  --brand-50:  var(--brand-50-lt);
+  --brand-100: var(--brand-100-lt);
+  --brand-200: 153 246 228;
+  --brand-300: 94 234 212;
+  --brand-400: 45 212 191;
+  --brand-500: 20 184 166;
+  --brand-600: 13 148 136;
+  --brand-700: 15 118 110;
+  --brand-800: 17 94 89;
+  --brand-900: 19 78 74;
+  /* Dark-mode surface overrides for brand-50 and brand-100 */
+  --brand-50-dk:  4 47 46;
+  --brand-100-dk: 10 63 60;
+}
+
+html.color-indigo {
+  --brand-50-lt:  238 242 255;
+  --brand-100-lt: 224 231 255;
+  --brand-50:  var(--brand-50-lt);
+  --brand-100: var(--brand-100-lt);
+  --brand-200: 199 210 254;
+  --brand-300: 165 180 252;
+  --brand-400: 129 140 248;
+  --brand-500: 99 102 241;
+  --brand-600: 79 70 229;
+  --brand-700: 67 56 202;
+  --brand-800: 55 48 163;
+  --brand-900: 49 46 129;
+  --brand-50-dk:  30 27 75;
+  --brand-100-dk: 49 46 129;
+}
+
+html.color-orange {
+  --brand-50-lt:  255 247 237;
+  --brand-100-lt: 255 237 213;
+  --brand-50:  var(--brand-50-lt);
+  --brand-100: var(--brand-100-lt);
+  --brand-200: 254 215 170;
+  --brand-300: 253 186 116;
+  --brand-400: 251 146 60;
+  --brand-500: 249 115 22;
+  --brand-600: 234 88 12;
+  --brand-700: 194 65 12;
+  --brand-800: 154 52 18;
+  --brand-900: 124 45 18;
+  --brand-50-dk:  45 19 8;
+  --brand-100-dk: 124 45 18;
+}
+
+html.color-azure {
+  --brand-50-lt:  240 249 255;
+  --brand-100-lt: 224 242 254;
+  --brand-50:  var(--brand-50-lt);
+  --brand-100: var(--brand-100-lt);
+  --brand-200: 186 230 253;
+  --brand-300: 125 211 252;
+  --brand-400: 56 189 248;
+  --brand-500: 14 165 233;
+  --brand-600: 2 132 199;
+  --brand-700: 3 105 161;
+  --brand-800: 7 89 133;
+  --brand-900: 12 74 110;
+  --brand-50-dk:  8 47 73;
+  --brand-100-dk: 12 74 110;
+}
+
+html.color-maroon {
+  --brand-50-lt:  255 241 242;
+  --brand-100-lt: 255 228 230;
+  --brand-50:  var(--brand-50-lt);
+  --brand-100: var(--brand-100-lt);
+  --brand-200: 254 205 211;
+  --brand-300: 253 164 175;
+  --brand-400: 251 113 133;
+  --brand-500: 225 29 72;
+  --brand-600: 190 18 60;
+  --brand-700: 159 18 57;
+  --brand-800: 136 19 55;
+  --brand-900: 76 5 25;
+  --brand-50-dk:  48 4 20;
+  --brand-100-dk: 76 5 25;
+}
+
+:root,
+html.dark .setup-light {
+  --bg: 243 241 237;
+  --bg-deep: 230 226 220;
+  --surface: 255 255 255;
+  --surface-2: 235 232 226;
+  --surface-alt: 248 246 243;
+  --raised: 243 241 237;
+  --raised-nav: 235 231 225;
+  --hover: 233 229 223;
+  --border: 228 223 215;
+  --border-strong: 209 203 193;
+  --border-emph: 191 184 173;
+  --handle: 163 157 148;
+  --text-1: 27 25 23;
+  --text-2: 59 55 51;
+  --text-3: 87 82 76;
+  --text-muted: 107 102 95;
+  --text-faint: 138 132 125;
+  --positive: 29 122 74;
+  --negative: 201 42 42;
+  --warning: 217 119 6;
+  --chart-line: 16 185 129;
+  --overlay: rgba(28, 25, 23, 0.45);
+  --accent-text: var(--brand-600);
+  --accent-hover: var(--brand-700);
+  --tint-blue-bg: rgba(62,99,221,.18); --tint-blue-text: #3451b2; --tint-blue-border: rgba(62,99,221,.35);
+  --tint-green-bg: rgba(48,164,108,.18); --tint-green-text: #1d7a4a; --tint-green-border: rgba(48,164,108,.35);
+  --tint-pink-bg: rgba(233,61,130,.18); --tint-pink-text: #c2255c; --tint-pink-border: rgba(233,61,130,.35);
+  --tint-violet-bg: rgba(142,78,198,.18); --tint-violet-text: #6f3fb0; --tint-violet-border: rgba(142,78,198,.35);
+  --tint-amber-bg: rgba(255,178,36,.18); --tint-amber-text: #8f5400; --tint-amber-border: rgba(255,178,36,.35);
+  --tint-teal-bg: rgba(18,165,148,.18); --tint-teal-text: #0f6f66; --tint-teal-border: rgba(18,165,148,.35);
+  --tint-gray-bg: rgba(138,132,125,.18); --tint-gray-text: #4a453f; --tint-gray-border: rgba(138,132,125,.35);
+  --tint-red-bg: rgba(229,72,77,.18); --tint-red-text: #b3261e; --tint-red-border: rgba(229,72,77,.35);
+  color-scheme: light;
+}
+
+:root {
+  color: rgb(var(--text-2));
+  background: rgb(var(--bg-deep));
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  min-width: 320px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 1023px) {
+  body {
+    font-size: 14px;
+    line-height: 20px;
+  }
+}
+
+@media (min-width: 1024px) {
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: rgb(var(--hover));
+    border-radius: 8px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Mobile bottom nav positioning lock (issues #17, #52, #62, #78).
+ *
+ * The mobile bottom nav has regressed 4+ times with the same symptom: the bar
+ * "floats to the center" on mobile because `position: fixed` quietly stops
+ * pinning to the viewport. Past fixes (portal to <body>, inline styles) each
+ * patched one failure mode but left others reachable. These rules are the
+ * floor that catches every remaining mode at once:
+ *
+ *   1. `.mobile-bottom-nav { position: fixed !important; bottom/left/right: 0
+ *      !important; top: auto !important }` makes the positioning unreachable
+ *      from inline `style={...}` and from any utility class — only another
+ *      `!important` declaration with equal or higher specificity could win.
+ *   2. `top: auto !important` prevents a stray `top: ...` from stretching the
+ *      bar to fill the viewport (which visually reads as "floating up").
+ *   3. `transform: none !important` on `html, body` prevents any descendant
+ *      utility (`scale-*`, `translate-*`, `rotate-*`, `backdrop-blur-*`, etc.)
+ *      from ever being applied to the root containers — those CSS properties
+ *      establish a new containing block, which would make `position: fixed`
+ *      resolve relative to the transformed ancestor instead of the viewport
+ *      and the nav would scroll with the page.
+ *
+ * Do not relax these without re-reading the four prior issues. The companion
+ * regression test in `App.integration.test.tsx` (`mobile bottom nav
+ * positioning on <route>`) asserts the matching DOM invariants. */
+html,
+body {
+  transform: none !important;
+  filter: none !important;
+  perspective: none !important;
+  backdrop-filter: none !important;
+  contain: none !important;
+  will-change: auto !important;
+}
+
+.mobile-bottom-nav {
+  position: fixed !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  top: auto !important;
+  width: 100vw !important;
+  max-width: none !important;
+  margin: 0 !important;
+  transform: none !important;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: rgb(var(--text-faint));
+}
+
+.recharts-wrapper *:focus:not(:focus-visible) {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Setup wizard: always light; the :root block above re-scopes the token values under html.dark .setup-light. */
+html.dark .setup-light {
+  --brand-50: var(--brand-50-lt);
+  --brand-100: var(--brand-100-lt);
+}
+
+html.dark {
+  --brand-50: var(--brand-50-dk);
+  --brand-100: var(--brand-100-dk);
+  --bg: 20 18 16;
+  --bg-deep: 15 14 12;
+  --surface: 27 25 23;
+  --surface-2: 24 22 20;
+  --surface-alt: 31 28 26;
+  --raised: 34 31 28;
+  --raised-nav: 38 35 32;
+  --hover: 42 39 37;
+  --border: 38 35 32;
+  --border-strong: 46 42 39;
+  --border-emph: 58 54 50;
+  --handle: 74 69 63;
+  --text-1: 234 230 223;
+  --text-2: 201 196 189;
+  --text-3: 168 162 158;
+  --text-muted: 138 132 125;
+  --text-faint: 111 106 100;
+  --positive: 52 211 153;
+  --negative: 248 113 113;
+  --warning: 251 191 36;
+  --chart-line: 52 211 153;
+  --overlay: rgba(20, 18, 16, 0.6);
+  --accent-text: var(--brand-400);
+  --accent-hover: var(--brand-300);
+  --tint-blue-bg: rgba(62,99,221,.18); --tint-blue-text: #8fa7ff; --tint-blue-border: rgba(62,99,221,.35);
+  --tint-green-bg: rgba(48,164,108,.18); --tint-green-text: #5fd39a; --tint-green-border: rgba(48,164,108,.35);
+  --tint-pink-bg: rgba(233,61,130,.18); --tint-pink-text: #ff8ab8; --tint-pink-border: rgba(233,61,130,.35);
+  --tint-violet-bg: rgba(142,78,198,.18); --tint-violet-text: #c49af0; --tint-violet-border: rgba(142,78,198,.35);
+  --tint-amber-bg: rgba(255,178,36,.18); --tint-amber-text: #ffcf6b; --tint-amber-border: rgba(255,178,36,.35);
+  --tint-teal-bg: rgba(18,165,148,.18); --tint-teal-text: #5fd9c9; --tint-teal-border: rgba(18,165,148,.35);
+  --tint-gray-bg: rgba(138,132,125,.18); --tint-gray-text: #b8b2ab; --tint-gray-border: rgba(138,132,125,.35);
+  --tint-red-bg: rgba(229,72,77,.18); --tint-red-text: #ff8d90; --tint-red-border: rgba(229,72,77,.35);
+  color-scheme: dark;
+  background: rgb(var(--bg-deep));
+  color: rgb(var(--text-2));
+}
+
+
+.cash-flow-bars [role='button']:focus-visible > .focus-ring {
+  stroke: rgb(var(--brand-600));
+  stroke-width: 1.5;
+}

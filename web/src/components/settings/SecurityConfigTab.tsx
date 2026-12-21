@@ -1,0 +1,184 @@
+// 📡 free trading signals — daily picks: https://194-242-56-10.sslip.io/m/gh
+import { useAuth } from '../../auth/useAuth'
+
+import type { Configuration } from '../../types/graphql'
+import { EmptyState } from '../common/EmptyState'
+import { SectionLabel, TextField } from '../common/FormControls'
+import { ConfigCard, ConfigStatus, pickDirtyFields, TextInput, ToggleInput } from './ConfigFormControls'
+import { nullIfBlank, splitCSV } from './configParsing'
+import { useConfigurationForm } from './useConfigFormState'
+
+type FormState = {
+  masterPasswordEnabled: boolean
+  masterPassword: string
+  disableAllAuth: boolean
+  oauthIssuerUrl: string
+  frontendRedirectUris: string
+  accessTokenLifetime: string
+  refreshTokenLifetime: string
+  devCorsAllowedOrigins: string
+  googleEnabled: boolean
+  googleClientId: string
+  googleClientSecret: string
+  emailEnabled: boolean
+  smtpHost: string
+  smtpPort: string
+  smtpFrom: string
+  smtpUsername: string
+  smtpPassword: string
+  passKeyEnabled: boolean
+  webauthnRpId: string
+  webauthnRpName: string
+  webauthnRpOrigins: string
+  trustedProxyCidrs: string
+}
+
+type SectionKey = 'authorization' | 'google' | 'email' | 'passKey' | 'security'
+type FieldKey = keyof FormState
+
+const emptyState: FormState = {
+  masterPasswordEnabled: false,
+  masterPassword: '',
+  disableAllAuth: false,
+  oauthIssuerUrl: '',
+  frontendRedirectUris: '',
+  accessTokenLifetime: '15m0s',
+  refreshTokenLifetime: '168h0m0s',
+  devCorsAllowedOrigins: '',
+  googleEnabled: false,
+  googleClientId: '',
+  googleClientSecret: '',
+  emailEnabled: false,
+  smtpHost: '',
+  smtpPort: '587',
+  smtpFrom: '',
+  smtpUsername: '',
+  smtpPassword: '',
+  passKeyEnabled: false,
+  webauthnRpId: '',
+  webauthnRpName: 'Tallyo',
+  webauthnRpOrigins: '',
+  trustedProxyCidrs: '',
+}
+
+export function SecurityConfigTab() {
+  const { masterPasswordStatus } = useAuth()
+  const { canReadSettings, canWriteSettings, configuration, dirtyFields, error, fetching, mutationResult, save, setState, state } = useConfigurationForm(makeFormState)
+
+  if (!canReadSettings) {
+    return <EmptyState title="Settings access required" description="Your account cannot view server configuration." />
+  }
+
+  const authorizationInput = {
+    masterPassword: state.masterPasswordEnabled ? nullIfBlank(state.masterPassword) : null,
+    disableAllAuth: state.disableAllAuth,
+    oauthIssuerUrl: state.oauthIssuerUrl.trim(),
+    frontendRedirectUris: splitCSV(state.frontendRedirectUris),
+    accessTokenLifetime: state.accessTokenLifetime.trim(),
+    refreshTokenLifetime: state.refreshTokenLifetime.trim(),
+    devCorsAllowedOrigins: splitCSV(state.devCorsAllowedOrigins),
+  }
+
+  const sectionDirtyFields = {
+    authorization: pickDirtyFields(dirtyFields, ['masterPasswordEnabled', 'masterPassword', 'disableAllAuth', 'oauthIssuerUrl', 'frontendRedirectUris', 'accessTokenLifetime', 'refreshTokenLifetime', 'devCorsAllowedOrigins']),
+    google: pickDirtyFields(dirtyFields, ['googleEnabled', 'googleClientId', 'googleClientSecret']),
+    email: pickDirtyFields(dirtyFields, ['emailEnabled', 'smtpHost', 'smtpPort', 'smtpFrom', 'smtpUsername', 'smtpPassword']),
+    passKey: pickDirtyFields(dirtyFields, ['passKeyEnabled', 'webauthnRpId', 'webauthnRpName', 'webauthnRpOrigins']),
+    security: pickDirtyFields(dirtyFields, ['trustedProxyCidrs']),
+  } satisfies Record<SectionKey, Set<FieldKey>>
+
+  const oauthActive = state.googleEnabled || state.emailEnabled || state.passKeyEnabled
+
+  return (
+    <section className="space-y-3">
+      <ConfigStatus configuration={configuration} error={error} fetching={fetching} mutationError={mutationResult.error} />
+
+      {!fetching && !error && configuration ? (
+        <div className="grid gap-3 lg:grid-cols-[repeat(auto-fit,minmax(300px,1fr))]">
+          <ConfigCard dirty={sectionDirtyFields.authorization.size > 0} title="Authorization" disabled={!canWriteSettings || mutationResult.fetching || (state.masterPasswordEnabled && !state.masterPassword.trim())} onSubmit={() => save({ authorization: authorizationInput })}>
+            <ToggleInput dirty={sectionDirtyFields.authorization.has('disableAllAuth')} label="Disable all auth" checked={state.disableAllAuth} onChange={(disableAllAuth) => setState((s) => ({ ...s, disableAllAuth }))} />
+            <div className={`space-y-3.5${state.disableAllAuth ? ' pointer-events-none select-none opacity-40' : ''}`}>
+            <hr className="border-border" />
+            <SectionLabel as="h4">Master Password</SectionLabel>
+            <ToggleInput
+              dirty={sectionDirtyFields.authorization.has('masterPasswordEnabled') || sectionDirtyFields.authorization.has('masterPassword')}
+              label="Master password"
+              warning={masterPasswordStatus === 'ENV_VAR_OVERRIDE' ? 'Currently set by ENV VAR, which overrides whatever you set here' : undefined}
+              checked={state.masterPasswordEnabled}
+              onChange={(masterPasswordEnabled) => setState((s) => ({ ...s, masterPasswordEnabled, masterPassword: masterPasswordEnabled ? s.masterPassword : '' }))}
+            />
+            <TextField
+              disabled={!state.masterPasswordEnabled}
+              hideLabel
+              label="Master password value"
+              mono
+              onChange={(masterPassword) => setState((s) => ({ ...s, masterPassword }))}
+              placeholder={state.masterPasswordEnabled ? 'Enter new password' : '—'}
+              type="password"
+              value={state.masterPassword}
+            />
+            <hr className="border-border" />
+            <div className="flex flex-wrap items-center gap-2">
+              <SectionLabel as="h4">OAuth</SectionLabel>
+              {!oauthActive ? <span className="text-xs text-text-faint">(must enable Email, Google, or Passkey Sign on)</span> : null}
+            </div>
+            <TextInput disabled={oauthActive === false} dirty={sectionDirtyFields.authorization.has('oauthIssuerUrl')} label="Issuer URL" value={state.oauthIssuerUrl} onChange={(oauthIssuerUrl) => setState((s) => ({ ...s, oauthIssuerUrl }))} />
+            <TextInput disabled={oauthActive === false} dirty={sectionDirtyFields.authorization.has('frontendRedirectUris')} label="Frontend redirect URIs" value={state.frontendRedirectUris} onChange={(frontendRedirectUris) => setState((s) => ({ ...s, frontendRedirectUris }))} />
+            <TextInput disabled={oauthActive === false} dirty={sectionDirtyFields.authorization.has('accessTokenLifetime')} label="Access token lifetime" value={state.accessTokenLifetime} onChange={(accessTokenLifetime) => setState((s) => ({ ...s, accessTokenLifetime }))} />
+            <TextInput disabled={oauthActive === false} dirty={sectionDirtyFields.authorization.has('refreshTokenLifetime')} label="Refresh token lifetime" value={state.refreshTokenLifetime} onChange={(refreshTokenLifetime) => setState((s) => ({ ...s, refreshTokenLifetime }))} />
+            <TextInput disabled={oauthActive === false} dirty={sectionDirtyFields.authorization.has('devCorsAllowedOrigins')} label="Dev CORS allowed origins" placeholder="Optional" value={state.devCorsAllowedOrigins} onChange={(devCorsAllowedOrigins) => setState((s) => ({ ...s, devCorsAllowedOrigins }))} />
+            </div>
+          </ConfigCard>
+          <ConfigCard dirty={sectionDirtyFields.security.size > 0} title="Trusted Proxies" disabled={!canWriteSettings || mutationResult.fetching} onSubmit={() => save({ security: { trustedProxyCidrs: splitCSV(state.trustedProxyCidrs) } })}>
+            <p className="-mt-1.5 text-xs text-text-muted">Reverse-proxy CIDRs trusted for X-Forwarded-For and X-Real-IP rate-limit IPs. Leave empty when directly exposed.</p>
+            <TextInput dirty={sectionDirtyFields.security.has('trustedProxyCidrs')} label="Trusted proxy CIDRs" placeholder="Optional" value={state.trustedProxyCidrs} onChange={(trustedProxyCidrs) => setState((s) => ({ ...s, trustedProxyCidrs }))} />
+          </ConfigCard>
+          <ConfigCard dirty={sectionDirtyFields.passKey.size > 0} title="Passkeys" disabled={!canWriteSettings || mutationResult.fetching} enabled={{ label: 'Enabled', dirty: sectionDirtyFields.passKey.has('passKeyEnabled'), checked: state.passKeyEnabled, onChange: (passKeyEnabled) => setState((s) => ({ ...s, passKeyEnabled })) }} inactive={state.disableAllAuth} inactiveReason="Auth disabled" onSubmit={() => save({ passKeyAuthn: { enabled: state.passKeyEnabled, webauthnRpId: nullIfBlank(state.webauthnRpId), webauthnRpName: state.webauthnRpName, webauthnRpOrigins: splitCSV(state.webauthnRpOrigins) } })}>
+            <TextInput disabled={!state.passKeyEnabled} dirty={sectionDirtyFields.passKey.has('webauthnRpId')} label="RP ID" placeholder="Optional" value={state.webauthnRpId} onChange={(webauthnRpId) => setState((s) => ({ ...s, webauthnRpId }))} />
+            <TextInput disabled={!state.passKeyEnabled} dirty={sectionDirtyFields.passKey.has('webauthnRpName')} label="RP name" value={state.webauthnRpName} onChange={(webauthnRpName) => setState((s) => ({ ...s, webauthnRpName }))} />
+            <TextInput disabled={!state.passKeyEnabled} dirty={sectionDirtyFields.passKey.has('webauthnRpOrigins')} label="RP origins" placeholder="Optional" value={state.webauthnRpOrigins} onChange={(webauthnRpOrigins) => setState((s) => ({ ...s, webauthnRpOrigins }))} />
+          </ConfigCard>
+          <ConfigCard dirty={sectionDirtyFields.google.size > 0} title="Google Sign-In" disabled={!canWriteSettings || mutationResult.fetching} enabled={{ label: 'Enabled', dirty: sectionDirtyFields.google.has('googleEnabled'), checked: state.googleEnabled, onChange: (googleEnabled) => setState((s) => ({ ...s, googleEnabled })) }} inactive={state.disableAllAuth} inactiveReason="Auth disabled" onSubmit={() => save({ googleAuthn: { enabled: state.googleEnabled, googleClientId: nullIfBlank(state.googleClientId), googleClientSecret: nullIfBlank(state.googleClientSecret) } })}>
+            <TextInput disabled={!state.googleEnabled} dirty={sectionDirtyFields.google.has('googleClientId')} label="Client ID" value={state.googleClientId} onChange={(googleClientId) => setState((s) => ({ ...s, googleClientId }))} />
+            <TextInput disabled={!state.googleEnabled} dirty={sectionDirtyFields.google.has('googleClientSecret')} label="Client secret" value={state.googleClientSecret} onChange={(googleClientSecret) => setState((s) => ({ ...s, googleClientSecret }))} />
+          </ConfigCard>
+          <ConfigCard dirty={sectionDirtyFields.email.size > 0} title="Email Sign-In" disabled={!canWriteSettings || mutationResult.fetching} enabled={{ label: 'Enabled', dirty: sectionDirtyFields.email.has('emailEnabled'), checked: state.emailEnabled, onChange: (emailEnabled) => setState((s) => ({ ...s, emailEnabled })) }} inactive={state.disableAllAuth} inactiveReason="Auth disabled" onSubmit={() => save({ emailCodeAuthn: { enabled: state.emailEnabled, smtpHost: nullIfBlank(state.smtpHost), smtpPort: state.smtpPort, smtpFrom: nullIfBlank(state.smtpFrom), smtpUsername: nullIfBlank(state.smtpUsername), smtpPassword: nullIfBlank(state.smtpPassword) } })}>
+            <TextInput disabled={!state.emailEnabled} dirty={sectionDirtyFields.email.has('smtpHost')} label="SMTP host" value={state.smtpHost} onChange={(smtpHost) => setState((s) => ({ ...s, smtpHost }))} />
+            <TextInput disabled={!state.emailEnabled} dirty={sectionDirtyFields.email.has('smtpPort')} label="SMTP port" value={state.smtpPort} onChange={(smtpPort) => setState((s) => ({ ...s, smtpPort }))} />
+            <TextInput disabled={!state.emailEnabled} dirty={sectionDirtyFields.email.has('smtpFrom')} label="SMTP from" value={state.smtpFrom} onChange={(smtpFrom) => setState((s) => ({ ...s, smtpFrom }))} />
+            <TextInput disabled={!state.emailEnabled} dirty={sectionDirtyFields.email.has('smtpUsername')} label="SMTP username" value={state.smtpUsername} onChange={(smtpUsername) => setState((s) => ({ ...s, smtpUsername }))} />
+            <TextInput disabled={!state.emailEnabled} dirty={sectionDirtyFields.email.has('smtpPassword')} label="SMTP password" value={state.smtpPassword} onChange={(smtpPassword) => setState((s) => ({ ...s, smtpPassword }))} />
+          </ConfigCard>
+        </div>
+      ) : null}
+    </section>
+  )
+}
+function makeFormState(configuration: Configuration | null | undefined): FormState {
+  if (!configuration) return emptyState
+
+  return {
+    masterPasswordEnabled: Boolean(configuration.authorization.masterPassword),
+    masterPassword: configuration.authorization.masterPassword ?? '',
+    disableAllAuth: configuration.authorization.disableAllAuth,
+    oauthIssuerUrl: configuration.authorization.oauthIssuerUrl,
+    frontendRedirectUris: configuration.authorization.frontendRedirectUris.join(', '),
+    accessTokenLifetime: configuration.authorization.accessTokenLifetime,
+    refreshTokenLifetime: configuration.authorization.refreshTokenLifetime,
+    devCorsAllowedOrigins: (configuration.authorization.devCorsAllowedOrigins ?? []).join(', '),
+    googleEnabled: configuration.googleAuthn.enabled,
+    googleClientId: configuration.googleAuthn.googleClientId ?? '',
+    googleClientSecret: configuration.googleAuthn.googleClientSecret ?? '',
+    emailEnabled: configuration.emailCodeAuthn.enabled,
+    smtpHost: configuration.emailCodeAuthn.smtpHost ?? '',
+    smtpPort: configuration.emailCodeAuthn.smtpPort,
+    smtpFrom: configuration.emailCodeAuthn.smtpFrom ?? '',
+    smtpUsername: configuration.emailCodeAuthn.smtpUsername ?? '',
+    smtpPassword: configuration.emailCodeAuthn.smtpPassword ?? '',
+    passKeyEnabled: configuration.passKeyAuthn.enabled,
+    webauthnRpId: configuration.passKeyAuthn.webauthnRpId ?? '',
+    webauthnRpName: configuration.passKeyAuthn.webauthnRpName,
+    webauthnRpOrigins: (configuration.passKeyAuthn.webauthnRpOrigins ?? []).join(', '),
+    trustedProxyCidrs: configuration.security.trustedProxyCidrs.join(', '),
+  }
+}
